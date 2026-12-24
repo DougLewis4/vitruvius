@@ -17,7 +17,7 @@ let started = false;     // has its data loaded?
 const WHOOP_CLIENT_ID  = 'd5efd9e1-e119-4838-820b-d599b4b0e9ba';
 const WHOOP_WORKER_URL = 'https://whoop-auth.dougalewis.workers.dev/';
 // WHOOP only returns to an address on the approved list in its developer dashboard, spelled exactly like this.
-// The relay has to accept this address too, and give WHOOP the same one when it swaps the code.
+// The relay (tools/whoop-relay.js) lists it too: it must give WHOOP the same address when it swaps the code.
 const WHOOP_REDIRECT   = 'https://vitruvius.douglewis.io/';
 const WHOOP_AUTH_URL   = 'https://api.prod.whoop.com/oauth/oauth2/auth';
 const WHOOP_SCOPES     = 'read:recovery read:cycles read:sleep read:workout read:body_measurement read:profile offline';
@@ -516,7 +516,7 @@ window._disconnectWhoop = function() {
 async function exchangeWhoopCode(code) {
   const res = await fetch(WHOOP_WORKER_URL, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ code, grant_type: 'authorization_code', redirect_uri: WHOOP_REDIRECT })
+    body: JSON.stringify({ code, grant_type: 'authorization_code' })
   });
   return res.json();
 }

@@ -19,6 +19,7 @@ The login and database are the same ones the old Firma and Utilis apps used.
 | `shared/` | The colours (`theme.css`) and the quote and statue of the day (`quotes.js`) |
 | `_headers` | Security rules Cloudflare sends with every file: what the app may load and contact |
 | `wrangler.jsonc`, `.assetsignore` | Tell Cloudflare what to serve, where, and what to leave out |
+| `tools/whoop-relay.js` | Backup copy of the WHOOP relay, without its secret. The live one is in Cloudflare |
 | `tools/preview.py` | Serves the app on this Mac with the same security rules |
 
 ## When changing something
