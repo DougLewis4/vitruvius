@@ -6,7 +6,7 @@ import { collection, getDocs, getDoc, setDoc, deleteDoc, query, orderBy, serverT
 import { reauthenticateWithCredential, EmailAuthProvider, deleteUser }
   from "https://www.gstatic.com/firebasejs/12.12.1/firebase-auth.js";
 import { db, currentUser, isAdmin, userCol, esc, toast, shell, authErrorText, onForget,
-  forgetDevice, wipeOfflineDataAndReload } from "./core.js?v=3";
+  forgetDevice, wipeOfflineDataAndReload } from "./core.js?v=4";
 // The quote of the day is shared by every section (edit the list in shared/quotes.js)
 import { morningQuote, closingQuote, statueNumber } from "../shared/quotes.js?v=2";
 

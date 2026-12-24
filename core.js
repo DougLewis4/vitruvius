@@ -26,6 +26,13 @@ const firebaseApp = initializeApp(firebaseConfig);
 export const db = initializeFirestore(firebaseApp, {
   localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() })
 });
+// Clearing the saved copy can fail when someone signs out (another tab may still have it open).
+// This note stays until it has worked, and it is tried again here, before the database is used.
+const WIPE_KEY = "vitruvius_wipe";
+if (localStorage.getItem(WIPE_KEY)) {
+  try { await clearIndexedDbPersistence(db); localStorage.removeItem(WIPE_KEY); }
+  catch (e) { console.error("Saved copy not cleared yet:", e); }
+}
 export const auth = getAuth(firebaseApp);
 export let currentUser = null;
 
@@ -238,15 +245,20 @@ window._signOut = async function() {
 
 // The next person on this device must not be able to read this person's cached data
 export async function wipeOfflineDataAndReload() {
-  try { await terminate(db); await clearIndexedDbPersistence(db); }
-  catch (e) { console.error(e); }
+  try { await terminate(db); await clearIndexedDbPersistence(db); localStorage.removeItem(WIPE_KEY); }
+  catch (e) { console.error(e); }   // tried again when the app next opens (WIPE_KEY)
   location.reload();
 }
 
 // Each section clears what it left on this device for the person signing out
 const forgetters = [];
 export function onForget(fn) { forgetters.push(fn); }
+const LAST_USER_KEY = "vitruvius_last_user";   // whose leftovers are on this device
+let forgetting = false;
 export function forgetDevice() {
+  forgetting = true;
+  localStorage.setItem(WIPE_KEY, "1");
+  localStorage.removeItem(LAST_USER_KEY);
   localStorage.removeItem(ACCESS_KEY);
   isAdmin = false;
   forgetters.forEach(fn => fn());
@@ -275,6 +287,11 @@ async function checkAccess(user) {
 }
 
 async function afterSignIn(user) {
+  // Someone else used this device last, and their session ended without signing out here:
+  // clear what they left, then start again
+  const last = localStorage.getItem(LAST_USER_KEY);
+  if (last && last !== user.uid) { forgetDevice(); location.reload(); return; }
+  localStorage.setItem(LAST_USER_KEY, user.uid);
   currentUser = user;
   if (!user.emailVerified) { showAuth("verify"); return; }
   const access = await checkAccess(user);
@@ -290,6 +307,8 @@ async function afterSignIn(user) {
 export function startAccounts() {
   onAuthStateChanged(auth, async user => {
     if (!user) {
+      // Signed out in another tab: reload, which lets go of the saved copy so it can be cleared
+      if (currentUser && !forgetting) { location.reload(); return; }
       currentUser = null;
       shell.signedOut();
       showAuth("signin");
