@@ -63,8 +63,9 @@ body[data-section="utilis"].clear-header .app-header { background: transparent; 
 /* ── Home: the Figure ── */
 #home { position: fixed; inset: 0; z-index: 1; background: #060506; overflow-y: auto; overscroll-behavior: contain;
   display: grid; grid-template-columns: 1fr 1fr;
-  /* The spare height is shared equally above the greeting, between it and the figure, and below the figure */
-  grid-template-rows: minmax(4px, 1fr) auto minmax(8px, 1fr) auto minmax(12px, 1fr) auto;
+  /* The spare height: just over half goes below the figure, which puts its centre at mid-screen in the
+     home-screen app; the rest is split above and below the greeting */
+  grid-template-rows: minmax(4px, .8fr) auto minmax(8px, 1fr) auto minmax(12px, 2.2fr) auto;
   padding: calc(var(--header-h) + 8px) 20px calc(18px + env(safe-area-inset-bottom, 0px)); animation: section-in .4s ease-out; }
 .vh-hello { grid-area: 2 / 1 / auto / -1; text-align: center; position: relative; z-index: 1; }
 .vh-hello h1 { font: italic 500 34px/1.1 var(--ff-serif); text-wrap: balance; }
