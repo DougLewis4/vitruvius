@@ -783,16 +783,21 @@ function render() {
   document.getElementById("ring-side").innerHTML = ringHTML(s, true);
   animateRing();
   slideDays();
-  document.querySelectorAll("[data-screen]").forEach(b => {
-    const on = b.dataset.screen === state.screen;
-    b.classList.toggle("active", on);
-    if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
-  });
+  markNav();
   if (focusedId && (focusedId.startsWith("add-") || focusedId.startsWith("edit-"))) {
     const el = document.getElementById(focusedId);
     if (el) { el.focus(); if (el.setSelectionRange) el.setSelectionRange(el.value.length, el.value.length); }
   }
   onScroll();
+}
+
+// Light the page's button in the bar. Mid-swipe it stays on the page being left.
+function markNav() {
+  const on = slide ? slide.from : state.screen;
+  document.querySelectorAll("[data-screen]").forEach(b => {
+    b.classList.toggle("active", b.dataset.screen === on);
+    if (b.dataset.screen === on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+  });
 }
 
 // ── Interaction ──────────────────────────────────────────────
@@ -868,7 +873,7 @@ document.getElementById("utilis-main").addEventListener("submit", e => {
 });
 
 document.querySelectorAll("[data-screen]").forEach(b => b.addEventListener("click", () => {
-  showScreen(b.dataset.screen);
+  goScreen(b.dataset.screen);
 }));
 
 document.addEventListener("keydown", e => {
@@ -990,6 +995,96 @@ listEl.addEventListener("keydown", e => {
   listEl.querySelector('.panel .task-toggle[data-id="' + CSS.escape(id) + '"]')?.focus();
 });
 
+// ── Swiping between pages (phones) ───────────────────────────
+// The same feel as Firma's cards: Progress slides in from the right over Tasks, and off to the right
+// again. While it moves, the page underneath is always Tasks and Progress is a sheet on top of it.
+const SLIDE_DIM = .45;                             // how dark the covered page gets, as in Firma
+let slide = null, tasksY = 0;                      // tasksY: how far down Tasks was, for coming back
+const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function startSlide() {
+  const from = state.screen, y = scrollY, W = root.clientWidth;
+  const sheet = document.createElement("div"), shade = document.createElement("div");
+  sheet.className = "ut-sheet"; shade.className = "ut-shade"; sheet.inert = true;
+  sheet.innerHTML = '<div class="ut-main">' + progressScreen(stats()) + '</div>';
+  slide = { from, y, W, sheet, shade };
+  if (from === "progress") sheet.firstChild.style.transform = "translateY(" + -y + "px)"; else tasksY = y;
+  placeSlide(from === "progress" ? 0 : W, 0);
+  root.append(shade, sheet);
+  if (from === "progress") { state.screen = "tasks"; render(); jumpTo(tasksY); }
+}
+function placeSlide(x, ms) {
+  const { sheet, shade, W } = slide;
+  sheet.style.transition = ms ? "transform " + ms + "ms cubic-bezier(.2, .8, .2, 1)" : "none";
+  shade.style.transition = ms ? "opacity " + ms + "ms" : "none";
+  sheet.style.transform = "translateX(" + x + "px)";
+  shade.style.opacity = SLIDE_DIM * (1 - x / W);
+}
+function endSlide(to, ms) {
+  if (calm()) ms = 0;
+  slide.to = to;
+  placeSlide(to === "progress" ? 0 : slide.W, ms);
+  slide.timer = setTimeout(finishSlide, ms + 30);
+}
+function finishSlide() {
+  if (!slide) return;
+  const { from, to = from, y, timer } = slide;
+  clearTimeout(timer);
+  state.screen = to;
+  const old = slide; slide = null;
+  if (to === "progress") { render(); jumpTo(from === "progress" ? y : 0); } else markNav();
+  old.sheet.remove(); old.shade.remove();
+  if (to !== from) shell.viewChanged?.(to);
+}
+// Move the page without it counting as a scroll by hand (which can glide the card back to the top)
+function jumpTo(y) { window.scrollTo(0, y); lastY = scrollY; headingUp = false; }
+
+// The bottom bar slides to the page too; wide screens just switch
+function goScreen(name) {
+  if (slide) finishSlide();
+  if (name === state.screen || !phoneQuery.matches || calm()) { showScreen(name); return; }
+  startSlide();
+  slide.sheet.getBoundingClientRect();
+  endSlide(name, name === "progress" ? 380 : 340);
+}
+
+let swipe = null;
+listEl.addEventListener("touchstart", e => {
+  if (slide?.to) finishSlide();
+  swipe = null;
+  if (e.touches.length !== 1 || !phoneQuery.matches || e.target === document.activeElement) return;
+  const t = e.touches[0], target = e.target, s = swipe = { x: t.clientX, y: t.clientY, dx: 0, axis: null, hist: [] };
+  // Listen on the very thing touched: the page is redrawn mid-swipe, and a touch stays with its target
+  const move = ev => {
+    if (swipe !== s) return;
+    if (drag || ev.touches.length !== 1) { if (!slide) swipe = null; return; }
+    const dx = ev.touches[0].clientX - s.x, dy = ev.touches[0].clientY - s.y;
+    if (!s.axis) {
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+      s.axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
+      const onward = state.screen === "tasks" ? dx < 0 : dx > 0;       // nothing further the other way
+      if (s.axis === "y" || !onward) { swipe = null; return; }
+      release(); startSlide();
+    }
+    if (ev.cancelable) ev.preventDefault();
+    s.dx = dx; s.hist.push([performance.now(), dx]); if (s.hist.length > 6) s.hist.shift();
+    placeSlide(Math.max(0, Math.min(slide.W, slide.from === "tasks" ? slide.W + dx : dx)), 0);
+  };
+  const end = ev => {
+    ["touchmove", "touchend", "touchcancel"].forEach(n => target.removeEventListener(n, n === "touchmove" ? move : end));
+    if (swipe !== s) return;
+    swipe = null;
+    if (!s.axis || !slide) return;
+    const h = s.hist, v = (h[h.length - 1][1] - h[0][1]) / Math.max(1, h[h.length - 1][0] - h[0][0]);   // px per ms
+    const way = slide.from === "tasks" ? -1 : 1;
+    const go = ev.type === "touchend" && (s.dx * way > slide.W * .3 || v * way > .4);
+    const other = slide.from === "tasks" ? "progress" : "tasks";
+    endSlide(go ? other : slide.from, go ? 260 : 240);
+  };
+  target.addEventListener("touchmove", move, { passive: false });
+  target.addEventListener("touchend", end); target.addEventListener("touchcancel", end);
+}, { passive: true });
+
 // Midnight rollover: if the app stays open overnight, move "today" along with the clock
 let lastDay = ymd(new Date());
 setInterval(() => {
@@ -1026,6 +1121,7 @@ onForget(() => {
 });
 
 function showScreen(name) {
+  tasksY = 0;
   state.screen = name === "progress" ? "progress" : "tasks";
   shell.viewChanged?.(state.screen);
   render();
@@ -1041,7 +1137,8 @@ export function openUtilis(screen) {
 }
 export function closeUtilis() {
   active = false;
-  endDrag();
+  endDrag(); swipe = null;
+  if (slide) { clearTimeout(slide.timer); slide.sheet.remove(); slide.shade.remove(); slide = null; }
   state.editingId = null; state.editDraft = null; state.deletingId = null;
   clearTimeout(settleTimer);
   document.body.classList.remove("clear-header");

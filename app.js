@@ -2,8 +2,8 @@
 // This file is the frame around them: which section is showing, the name switcher, and start-up.
 import { shell, startAccounts } from "./core.js?v=5";
 import { startFirma, openFirma, closeFirma, clearFirma, liveWorkout, formatElapsed } from "./firma.js?v=5";
-import { startUtilis, stopUtilis, openUtilis, closeUtilis } from "./utilis.js?v=5";
-import { startHome, stopHome, openHome, closeHome, getName, setName } from "./home.js?v=6";
+import { startUtilis, stopUtilis, openUtilis, closeUtilis } from "./utilis.js?v=6";
+import { startHome, stopHome, openHome, closeHome, getName, setName } from "./home.js?v=7";
 
 const NAMES = { home: "Vitruvius", firma: "Firma", utilis: "Utilis" };
 let section = null;

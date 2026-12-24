@@ -98,10 +98,17 @@ body[data-section="utilis"].clear-header .app-header { background: transparent; 
 .vh-name { display: flex; align-items: center; gap: 9px; font: 700 22px/1 var(--ff-display); letter-spacing: .16em; text-transform: uppercase; }
 .vh-key { width: 13px; height: 13px; border: 2px solid var(--accent); border-radius: 50%; flex-shrink: 0; }
 .vh-key.square { border-color: var(--text-primary); border-radius: 0; }
-.vh-line1 { margin-top: 9px; font-size: 14px; line-height: 1.4; min-height: 2.8em; color: var(--text-secondary); text-wrap: balance; }
-.vh-line1 b { font-weight: 600; color: var(--text-primary); font-variant-numeric: tabular-nums; }
-.vh-line2 { margin-top: 6px; font-size: 12px; color: var(--text-muted); text-wrap: balance; }
+.vh-num { margin-top: 12px; font: 600 46px/1 var(--ff-display); font-variant-numeric: tabular-nums; }
+.vh-door.firma .vh-num { color: var(--accent); }
+.vh-num small { margin-left: 2px; font-size: 26px; font-weight: 500; }
+.vh-num .clock { font-size: 40px; line-height: 46px; }
+.vh-of { margin-top: 5px; font-size: 12px; color: var(--text-muted); text-wrap: balance; }
 
+/* Phones: centred in each box (the name's last letter-space doesn't count) */
+@media (max-width: 899px), (max-height: 559px) {
+  .vh-door { align-items: center; text-align: center; padding-left: 12px; }
+  .vh-name { margin-right: -.16em; }
+}
 @media (min-width: 900px) and (min-height: 560px) {
   #home { grid-template: 1fr auto / 1fr minmax(320px, 480px) 1fr; padding: var(--header-h) 48px 48px; align-items: center; }
   .vh-figure { grid-area: 1 / 2; width: min(100%, 100dvh - 200px); } .vh-hello { grid-area: 2 / 2; }
@@ -110,7 +117,7 @@ body[data-section="utilis"].clear-header .app-header { background: transparent; 
   .vh-door:hover { background: rgba(255,255,255,.04); }
   .vh-door.firma { grid-column: 1; text-align: right; } .vh-door.firma .vh-name { justify-content: flex-end; }
   .vh-door.utilis { grid-column: 3; }
-  .vh-name { font-size: 30px; } .vh-line1 { font-size: 16px; min-height: 0; } .vh-line2 { font-size: 13px; }
+  .vh-name { font-size: 30px; } .vh-num { font-size: 64px; } .vh-num small { font-size: 34px; } .vh-num .clock { font-size: 52px; line-height: 64px; } .vh-of { font-size: 14px; }
 }
 
 /* Stepping through a door */

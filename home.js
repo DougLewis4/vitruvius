@@ -64,28 +64,21 @@ function now() {
 }
 
 // ── Words ────────────────────────────────────────────────────
-const WORDS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"];
-const num = n => WORDS[n] || String(n);
 const isEvening = () => { const h = new Date().getHours(); return h >= 18 || h < 4; };
 function hello() {
   const h = new Date().getHours(), name = getName();
   return "Good " + (isEvening() ? "evening" : h < 12 ? "morning" : "afternoon") + (name ? ", " + esc(name) : "") + ".";
 }
 const complete = s => s.g > 0 && s.w >= s.g && s.n > 0 && s.d === s.n;
+// Under each name: one large figure, and what it is
+const percent = (d, n) => Math.round(d / n * 100) + "<small>%</small>";
 function firmaSide(s) {
-  const left = s.g - s.w, count = s.w + (s.w === 1 ? " workout" : " workouts") + " this week";
-  if (s.live) return [esc(s.live.name) + ' in progress, <b data-clock>' + formatElapsed(Date.now() - s.live.since) + '</b>', "Tap to resume"];
-  if (!s.g) return [count, "Set a weekly goal in Utilis to draw the circle"];
-  if (left < 0) return [num(-left) + " beyond the circle", s.w + " this week, goal " + s.g];
-  if (!left) return ["The circle is closed", s.w + " of " + s.g + " this week"];
-  if (!s.w) return ["Begin the circle with your first workout", "0 of " + s.g + " this week"];
-  return [num(left) + (left === 1 ? " more workout closes the circle" : " more workouts close the circle"), s.w + " of " + s.g + " this week"];
+  if (s.live) return ['<span class="clock" data-clock>' + formatElapsed(Date.now() - s.live.since) + '</span>', s.live.name + " in progress"];
+  if (!s.g) return [String(s.w), (s.w === 1 ? "workout" : "workouts") + " this week"];      // no weekly goal to measure against
+  return [percent(s.w, s.g), "of weekly workouts"];
 }
 function utilisSide(s) {
-  const left = s.n - s.d;
-  if (!s.n) return ["Add a task to start the square", "Nothing planned today"];
-  if (!left) return ["The day is squared", s.d + " of " + s.n + " today"];
-  return [num(left) + (left === 1 ? " task squares the day" : " tasks square the day"), s.d + " of " + s.n + " today"];
+  return s.n ? [percent(s.d, s.n), "of today’s tasks"] : ["–", "nothing planned today"];
 }
 
 // ── Drawing ──────────────────────────────────────────────────
@@ -134,13 +127,13 @@ function render() {
   const s = now();
   if (!el.firstChild) el.innerHTML =
     '<div class="vh-hello"><h1></h1><p role="status" hidden>Couldn’t load everything. Check your connection.</p></div><svg class="vh-figure" viewBox="18 184 204 202" role="img"></svg>' +
-    '<button class="vh-door firma" data-door="firma"><span class="vh-name"><i class="vh-key"></i>Firma</span><span class="vh-line1"></span><span class="vh-line2"></span></button>' +
-    '<button class="vh-door utilis" data-door="utilis"><span class="vh-name"><i class="vh-key square"></i>Utilis</span><span class="vh-line1"></span><span class="vh-line2"></span></button>';
+    '<button class="vh-door firma" data-door="firma"><span class="vh-name"><i class="vh-key"></i>Firma</span><span class="vh-num"></span><span class="vh-of"></span></button>' +
+    '<button class="vh-door utilis" data-door="utilis"><span class="vh-name"><i class="vh-key square"></i>Utilis</span><span class="vh-num"></span><span class="vh-of"></span></button>';
   el.querySelector("h1").innerHTML = hello();
   el.querySelector(".vh-hello p").hidden = !failed;       // only ever shown when something is wrong
   [["firma", firmaSide(s)], ["utilis", utilisSide(s)]].forEach(([k, [a, b]]) => {
-    el.querySelector(".vh-door." + k + " .vh-line1").innerHTML = a;
-    el.querySelector(".vh-door." + k + " .vh-line2").textContent = b;
+    el.querySelector(".vh-door." + k + " .vh-num").innerHTML = a;
+    el.querySelector(".vh-door." + k + " .vh-of").textContent = b;
   });
   // Redraw the figure only when its lines change, so other updates don't interrupt it
   const key = [s.w, s.g, s.d, s.n, !!s.live].join();
