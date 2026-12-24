@@ -1,5 +1,5 @@
 /* Vitruvius: the frame around the sections, and the home page (the Figure).
-   Loaded after ../shared/theme.css and firma.css. Home page names all start with vh-. */
+   Loaded after shared/theme.css and firma.css. Home page names all start with vh-. */
 
 /* ── Which section is showing ── */
 body:not([data-section]) :is(.app-header, .bottom-nav),

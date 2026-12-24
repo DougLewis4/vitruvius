@@ -1,6 +1,5 @@
 // Service worker: keeps a copy of the app's files on the device so it opens without signal.
 // Your data is cached separately by Firebase; this only handles the app itself.
-// Firma already uses names starting "vitruvius-app-" and clears any it doesn't know, so this one must differ
 const CACHE = "vitruvius-one-v1";
 
 // Hosts whose files make up the app (page, code, fonts, charting). Firebase's database and
@@ -11,8 +10,7 @@ self.addEventListener("install", () => self.skipWaiting());
 
 self.addEventListener("activate", event => {
   event.waitUntil((async () => {
-    // Every app on douglewis4.github.io shares one set of caches (Firma and Utilis live next door),
-    // so only clear Vitruvius's own old ones
+    // Clear Vitruvius's own older caches
     for (const key of await caches.keys()) if (key.startsWith("vitruvius-one-") && key !== CACHE) await caches.delete(key);
     await self.clients.claim();
   })());

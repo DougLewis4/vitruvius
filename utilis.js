@@ -3,9 +3,9 @@
 import { collection, query, where, onSnapshot, addDoc, updateDoc, deleteDoc, setDoc, doc, getDocs,
   serverTimestamp, runTransaction, writeBatch }
   from "https://www.gstatic.com/firebasejs/12.12.1/firebase-firestore.js";
-import { db, currentUser, esc, toast, shell, onForget } from "./core.js?v=6";
+import { db, currentUser, esc, toast, shell, onForget } from "./core.js?v=7";
 // The quote of the day is shared by every section (edit the list in shared/quotes.js)
-import { morningQuote, statueNumber } from "../shared/quotes.js?v=2";
+import { morningQuote, statueNumber } from "./shared/quotes.js?v=2";
 
 const root = document.getElementById("utilis");
 let active = false;      // is Utilis the section on screen?

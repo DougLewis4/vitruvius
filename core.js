@@ -4,7 +4,7 @@ import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager
   getDocsFromServer, getDocFromServer, setDoc, query, limit, serverTimestamp, doc,
   terminate, clearIndexedDbPersistence, waitForPendingWrites }
   from "https://www.gstatic.com/firebasejs/12.12.1/firebase-firestore.js";
-import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword,
+import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword,
   sendEmailVerification, sendPasswordResetEmail, signOut, updateProfile }
   from "https://www.gstatic.com/firebasejs/12.12.1/firebase-auth.js";
 
@@ -33,7 +33,9 @@ if (localStorage.getItem(WIPE_KEY)) {
   try { await clearIndexedDbPersistence(db); localStorage.removeItem(WIPE_KEY); }
   catch (e) { console.error("Saved copy not cleared yet:", e); }
 }
-export const auth = getAuth(firebaseApp);
+// Email and password only. The usual getAuth() also gets "Sign in with Google" pop-ups ready, which on
+// iPhones means loading a page from Google before the app can open. This leaves that out.
+export const auth = initializeAuth(firebaseApp, { persistence: [indexedDBLocalPersistence, browserLocalPersistence] });
 export let currentUser = null;
 
 // ── Escape user-provided strings before inserting into HTML ───
@@ -318,7 +320,6 @@ async function afterSignIn(user) {
   if (!user.emailVerified) { showAuth("verify"); return; }
   // Someone else used this device last, and their session ended without signing out here:
   // clear what they left, then start again
-  // (the separate Firma app notes its user in ACCESS_KEY, and shares this browser's storage)
   const last = localStorage.getItem(LAST_USER_KEY) || (localStorage.getItem(ACCESS_KEY) || "").split("|")[0];
   if (last && last !== user.uid) { forgetDevice(); location.reload(); return; }
   localStorage.setItem(LAST_USER_KEY, user.uid);

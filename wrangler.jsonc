@@ -1,0 +1,11 @@
+{
+  // Tells Cloudflare how to serve Vitruvius: a folder of finished files, with no server code.
+  "name": "vitruvius",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./" },
+  // The one address it lives at. Cloudflare sets up the address and its certificate on the first publish.
+  "routes": [{ "pattern": "vitruvius.douglewis.io", "custom_domain": true }],
+  // No extra copies at workers.dev addresses
+  "workers_dev": false,
+  "preview_urls": false
+}

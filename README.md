@@ -3,9 +3,9 @@
 One app for workouts (**Firma**) and tasks (**Utilis**), with a home page that shows both: the Figure.
 The circle fills with the week's workouts, the square with today's tasks.
 
-Plain web files, no build step. Served by GitHub Pages at `douglewis4.github.io/vitruvius/`.
-It shares its login, database, theme and quotes with the separate Firma and Utilis apps: see
-`FAMILY.md` in the `shared` repo.
+Plain web files, no build step. Made to be served by Cloudflare at `vitruvius.douglewis.io` (see
+`VITRUVIUS-MOVE-PLAN.md` in the ClaudeCode folder). It has its own copy of the colours and quotes, in `shared/`.
+The login and database are the same ones the old Firma and Utilis apps used.
 
 | File | What it does |
 |---|---|
@@ -16,11 +16,16 @@ It shares its login, database, theme and quotes with the separate Firma and Util
 | `utilis.js`, `utilis.css` | The Utilis section. Every style starts with `#utilis`, so it can't affect the others |
 | `vitruvius.css` | The frame and the home page |
 | `sw.js` | Keeps a copy on the device so the app opens without signal |
+| `shared/` | The colours (`theme.css`) and the quote and statue of the day (`quotes.js`) |
+| `_headers` | Security rules Cloudflare sends with every file: what the app may load and contact |
+| `wrangler.jsonc`, `.assetsignore` | Tell Cloudflare what to serve, where, and what to leave out |
+| `tools/preview.py` | Serves the app on this Mac with the same security rules |
 
 ## When changing something
 
 - Raise the `?v=` number wherever the changed file is loaded (`index.html`, or the `import` lines).
   Every file that imports `core.js` must use the same number, or the app gets two separate copies of it.
-- WHOOP sign-ins return through Firma's address (`/health-tracker/`), the one WHOOP has approved. A
-  small script in Firma's `index.html` passes them on, so **don't remove that page** without first
-  registering this app's address with WHOOP and in the WHOOP relay.
+- A new outside service (a font, a library, an address the app talks to) must be added to `_headers`, or the
+  browser will block it. Test with `tools/preview.py`, which applies the same rules.
+- WHOOP returns to `https://vitruvius.douglewis.io/`. That exact address must be approved in WHOOP's developer
+  dashboard and in the WHOOP relay.

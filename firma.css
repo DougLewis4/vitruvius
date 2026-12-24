@@ -1,5 +1,5 @@
 /* ── Variables ─────────────────────────────────────────────── */
-/* Colours, fonts and sizes come from the family theme, ../shared/theme.css (loaded first in index.html). */
+/* Colours, fonts and sizes come from the family theme, shared/theme.css (loaded first in index.html). */
 
 /* ── Reset ─────────────────────────────────────────────────── */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }

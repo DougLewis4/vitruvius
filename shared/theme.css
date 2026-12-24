@@ -1,0 +1,46 @@
+/* The colours, fonts and sizes used by every part of Vitruvius. Change a value here and it changes everywhere.
+   Styles use these names, never raw colour codes. After an edit, raise the ?v= number in index.html.
+   The fonts named below are loaded in index.html (Google Fonts). */
+:root {
+  /* Backgrounds */
+  --bg-base:        #0B0C0E;
+  --bg-main:        #0B0C0E;
+  --bg-card:        #15171A;
+  --bg-card-hover:  #1C1F23;
+  --bg-input:       #1C1F23;
+
+  /* Accent (the family's terracotta orange) */
+  --accent:         #E08A45;
+  --accent-hover:   #F0A266;
+  --accent-dim:     rgba(224, 138, 69, 0.14);
+  --accent-border:  rgba(224, 138, 69, 0.35);
+  --on-accent:      #0B0C0E;
+
+  /* Text */
+  --text-primary:   #F2F1EE;
+  --text-secondary: #B4B7BC;
+  --text-muted:     #8B8F96;
+
+  /* Lines */
+  --border:         #23262B;
+  --border-light:   #2C3036;
+
+  /* Status */
+  --success:        #5BC98A;
+  --danger:         #E0685A;
+  --warn:           #E08A45;
+
+  /* Layout */
+  --header-h:       56px;
+  --nav-h:          68px;
+  --radius:         12px;
+  --radius-sm:      8px;
+  --radius-lg:      16px;
+  --shadow-card:    none;
+  --shadow-hero:    none;
+
+  /* Type */
+  --ff-body:        'IBM Plex Sans', system-ui, sans-serif;
+  --ff-display:     'Barlow Condensed', system-ui, sans-serif;
+  --ff-serif:       'Cormorant Garamond', Georgia, serif;
+}

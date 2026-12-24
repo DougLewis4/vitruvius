@@ -3,8 +3,8 @@
 // The square is Utilis: today's tasks. Both lines start at the feet and fill in as things get done.
 import { query, where, onSnapshot, getDoc, doc }
   from "https://www.gstatic.com/firebasejs/12.12.1/firebase-firestore.js";
-import { db, userCol, currentUser, esc, shell, onForget, saveName, askName } from "./core.js?v=6";
-import { liveWorkout, formatElapsed } from "./firma.js?v=7";
+import { db, userCol, currentUser, esc, shell, onForget, saveName, askName } from "./core.js?v=7";
+import { liveWorkout, formatElapsed } from "./firma.js?v=8";
 import { startMesh, stopMesh } from "./mesh.js?v=1";
 
 const el = document.getElementById("home");

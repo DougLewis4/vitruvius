@@ -6,9 +6,9 @@ import { collection, getDocs, onSnapshot, setDoc, deleteDoc, query, orderBy, ser
 import { reauthenticateWithCredential, EmailAuthProvider, deleteUser }
   from "https://www.gstatic.com/firebasejs/12.12.1/firebase-auth.js";
 import { db, currentUser, isAdmin, userCol, esc, toast, shell, authErrorText, onForget,
-  forgetDevice, wipeOfflineDataAndReload, saveName } from "./core.js?v=6";
+  forgetDevice, wipeOfflineDataAndReload, saveName } from "./core.js?v=7";
 // The quote of the day is shared by every section (edit the list in shared/quotes.js)
-import { morningQuote, closingQuote, statueNumber } from "../shared/quotes.js?v=2";
+import { morningQuote, closingQuote, statueNumber } from "./shared/quotes.js?v=2";
 
 let active = false;      // is Firma the section on screen?
 let started = false;     // has its data loaded?
@@ -16,9 +16,9 @@ let started = false;     // has its data loaded?
 // ── Whoop Config ──────────────────────────────────────────────
 const WHOOP_CLIENT_ID  = 'd5efd9e1-e119-4838-820b-d599b4b0e9ba';
 const WHOOP_WORKER_URL = 'https://whoop-auth.dougalewis.workers.dev/';
-// WHOOP only returns to an address it has approved, which is Firma's. Firma's page spots a sign-in that
-// began here (its code starts "vitruvius-") and passes it on, so WHOOP's settings didn't need changing.
-const WHOOP_REDIRECT   = 'https://douglewis4.github.io/health-tracker/';
+// WHOOP only returns to an address on the approved list in its developer dashboard, spelled exactly like this.
+// The relay has to accept this address too, and give WHOOP the same one when it swaps the code.
+const WHOOP_REDIRECT   = 'https://vitruvius.douglewis.io/';
 const WHOOP_AUTH_URL   = 'https://api.prod.whoop.com/oauth/oauth2/auth';
 const WHOOP_SCOPES     = 'read:recovery read:cycles read:sleep read:workout read:body_measurement read:profile offline';
 
@@ -516,7 +516,7 @@ window._disconnectWhoop = function() {
 async function exchangeWhoopCode(code) {
   const res = await fetch(WHOOP_WORKER_URL, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ code, grant_type: 'authorization_code' })
+    body: JSON.stringify({ code, grant_type: 'authorization_code', redirect_uri: WHOOP_REDIRECT })
   });
   return res.json();
 }
