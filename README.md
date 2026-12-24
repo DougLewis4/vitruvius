@@ -26,6 +26,8 @@ The login and database are the same ones the old Firma and Utilis apps used.
 
 - Raise the `?v=` number wherever the changed file is loaded (`index.html`, or the `import` lines).
   Every file that imports `core.js` must use the same number, or the app gets two separate copies of it.
+- Before publishing, run `python3 tools/check_versions.py`. A file loaded under two `?v=` numbers runs twice, and the
+  two copies don't share what they know (this broke active workouts on December 24, 2026).
 - A new outside service (a font, a library, an address the app talks to) must be added to `_headers`, or the
   browser will block it. Test with `tools/preview.py`, which applies the same rules.
 - WHOOP returns to `https://vitruvius.douglewis.io/`. That exact address must be approved in WHOOP's developer
