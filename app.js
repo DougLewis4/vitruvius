@@ -1,9 +1,9 @@
 // Vitruvius: one app, with a home page (the Figure) and a section for each part.
 // This file is the frame around them: which section is showing, the name switcher, and start-up.
-import { shell, startAccounts } from "./core.js?v=5";
-import { startFirma, openFirma, closeFirma, clearFirma, liveWorkout, formatElapsed } from "./firma.js?v=5";
-import { startUtilis, stopUtilis, openUtilis, closeUtilis } from "./utilis.js?v=6";
-import { startHome, stopHome, openHome, closeHome, getName, setName } from "./home.js?v=9";
+import { shell, startAccounts } from "./core.js?v=6";
+import { startFirma, openFirma, closeFirma, clearFirma, liveWorkout, formatElapsed, CHART_URL } from "./firma.js?v=6";
+import { startUtilis, stopUtilis, openUtilis, closeUtilis } from "./utilis.js?v=7";
+import { startHome, stopHome, openHome, closeHome, getName, setName } from "./home.js?v=10";
 
 const NAMES = { home: "Vitruvius", firma: "Firma", utilis: "Utilis" };
 let section = null;
@@ -107,6 +107,6 @@ function saveForOffline() {
   const hosts = [location.host, "www.gstatic.com", "cdn.jsdelivr.net", "fonts.googleapis.com", "fonts.gstatic.com"];
   const loaded = performance.getEntriesByType("resource").map(r => r.name).filter(u => hosts.includes(new URL(u).host) && !u.includes("/sw.js"));
   const statues = ["columns", "rope", "stone", "boulder", "runner"].map(n => "images/statue-" + n + ".webp");   // one shows each day
-  new Set(["./", ...loaded, ...statues]).forEach(u => fetch(u).catch(() => {}));
+  new Set(["./", ...loaded, ...statues, CHART_URL]).forEach(u => fetch(u).catch(() => {}));
 }
 startAccounts();

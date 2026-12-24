@@ -322,11 +322,39 @@ async function afterSignIn(user) {
   const last = localStorage.getItem(LAST_USER_KEY) || (localStorage.getItem(ACCESS_KEY) || "").split("|")[0];
   if (last && last !== user.uid) { forgetDevice(); location.reload(); return; }
   localStorage.setItem(LAST_USER_KEY, user.uid);
+  // Invited last time on this device: open straight away from the saved copy, and check again behind it.
+  // Nothing is given away by this: the database itself refuses anyone whose invite has gone.
+  const known = localStorage.getItem(ACCESS_KEY) || "";
+  if (known.startsWith(user.uid + "|")) {
+    isAdmin = known.endsWith("|admin");
+    openApp(user);
+    recheckAccess(user);
+    return;
+  }
   const access = await checkAccess(user);
   isAdmin = access.admin;
   if (!access.ok) { showAuth("notinvited"); return; }
+  noteVisit(user);
+  openApp(user);
+}
+
+async function recheckAccess(user) {
+  let access;
+  try { access = await checkAccess(user); }
+  catch (e) { console.error("Invite check:", e); return; }      // couldn't ask: checked again next time
+  if (forgetting || currentUser?.uid !== user.uid) return;      // signed out meanwhile
+  isAdmin = access.admin;
+  if (access.ok) { noteVisit(user); return; }
+  shell.signedOut();                                            // the invite was removed: close the app
+  showAuth("notinvited");
+}
+
+function noteVisit(user) {
   setDoc(doc(db, "users", user.uid), { email: user.email.toLowerCase(), lastSeen: serverTimestamp() }, { merge: true })
     .catch(e => console.error(e));
+}
+
+function openApp(user) {
   hideAuth();
   if (isInvite()) history.replaceState(null, "", location.pathname + location.hash);
   shell.signedIn(user);

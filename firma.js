@@ -1,12 +1,12 @@
 // Firma: workouts, progress and body weight, as a section of Vitruvius.
 // Brought over from the stand-alone Firma app (health-tracker/app.js, version 47).
-import { collection, getDocs, getDoc, setDoc, deleteDoc, query, orderBy, serverTimestamp, doc,
+import { collection, getDocs, onSnapshot, setDoc, deleteDoc, query, orderBy, serverTimestamp, doc,
   writeBatch, arrayUnion, arrayRemove }
   from "https://www.gstatic.com/firebasejs/12.12.1/firebase-firestore.js";
 import { reauthenticateWithCredential, EmailAuthProvider, deleteUser }
   from "https://www.gstatic.com/firebasejs/12.12.1/firebase-auth.js";
 import { db, currentUser, isAdmin, userCol, esc, toast, shell, authErrorText, onForget,
-  forgetDevice, wipeOfflineDataAndReload, saveName } from "./core.js?v=5";
+  forgetDevice, wipeOfflineDataAndReload, saveName } from "./core.js?v=6";
 // The quote of the day is shared by every section (edit the list in shared/quotes.js)
 import { morningQuote, closingQuote, statueNumber } from "../shared/quotes.js?v=2";
 
@@ -403,10 +403,62 @@ function maxW(ex) {
 }
 
 // ── Firestore ────────────────────────────────────────────────
-async function loadWorkouts() {
-  const q = query(userCol("workouts"), orderBy("date", "desc"));
-  const snap = await getDocs(q);
-  allWorkouts = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+// Each list is watched, not fetched once: the copy saved on this device shows straight away, then
+// changes from any device arrive by themselves.
+let unwatch = [];
+function stopWatching() { unwatch.forEach(u => u()); unwatch = []; clearTimeout(redrawTimer); }
+
+// Resolves once the first copy has arrived and been used
+function watch(source, use) {
+  return new Promise((resolve, reject) => {
+    unwatch.push(onSnapshot(source, snap => { use(snap); resolve(); }, e => { console.error(e); reject(e); }));
+  });
+}
+
+// The saved copy can be trusted to be the whole history only once this device has had all of it: the
+// home page and Utilis save just this week's workouts. Until then, wait for the server as before
+// (offline, getDocs uses whatever is saved).
+const FULL_KEY = "vitruvius_firma_full";   // whose full history is saved on this device
+async function watchList(name, use) {
+  const uid = currentUser.uid, q = query(userCol(name), orderBy("date", "desc"));
+  const rows = snap => snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  const key = FULL_KEY + "_" + name;
+  if (localStorage.getItem(key) !== uid) {
+    const mine = unwatch, snap = await getDocs(q);
+    if (mine !== unwatch) return;                        // signed out while waiting
+    use(rows(snap));
+    if (!snap.metadata.fromCache) localStorage.setItem(key, uid);
+  }
+  await watch(q, snap => use(rows(snap)));
+}
+
+// Same records, whatever order they or their fields come in? (savedAt is only a time stamp)
+function sameRows(a, b) {
+  const flat = rows => JSON.stringify([...rows].sort((x, y) => x.id < y.id ? -1 : 1), (k, v) =>
+    k === "savedAt" ? undefined
+    : v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([x], [y]) => x < y ? -1 : 1)) : v);
+  return a.length === b.length && flat(a) === flat(b);
+}
+
+function useWorkouts(rows) {
+  if (sameRows(rows, allWorkouts)) return;               // e.g. the echo of a workout just saved here
+  allWorkouts = rows;
+  redrawSoon();
+}
+
+// Redraws the page on screen when new data arrives, but never under someone's fingers: it waits while
+// they type, drag, read an opened workout, or have picked another day to log a weight for.
+let redrawTimer = null;
+function redrawSoon(wait = 50) {
+  clearTimeout(redrawTimer);
+  if (!started) return;                                  // Firma draws itself once everything is in
+  redrawTimer = setTimeout(() => {
+    if (!active || !started) return;                     // drawn fresh when next opened
+    const main = mainEl(), day = document.getElementById("bw-date");
+    if (drag || busy || Date.now() < finishArmedUntil || main.contains(document.activeElement) && document.activeElement.matches("input, textarea, select") ||
+        main.querySelector('.recent-row[aria-expanded="true"]') || day && day.value !== todayStr()) { redrawSoon(1000); return; }
+    renderView(cardsOn ? VIEWS[idx] : VIEWS.find(v => !document.getElementById("view-" + v).classList.contains("hidden")) || "dashboard");
+  }, wait);
 }
 
 // Writes land in the on-device cache immediately and sync in the background, so these don't
@@ -421,10 +473,12 @@ function saveWorkoutDoc(data) {
   return saved;
 }
 
-async function loadBodyweights() {
-  const q = query(userCol("bodyweight"), orderBy("date", "desc"));
-  const snap = await getDocs(q);
-  allBodyweights = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+function useBodyweights(rows) {
+  if (sameRows(rows, allBodyweights)) return;
+  // The logger starts from the last weight: move it on too, unless it has been changed by hand
+  if (bwDraft === (allBodyweights[0]?.weight ?? "")) bwDraft = null;
+  allBodyweights = rows;
+  redrawSoon();
 }
 
 // One weigh-in per day: logging again for a day replaces that day's weight (and clears any
@@ -1261,17 +1315,17 @@ function renderDashboard() {
 let customExercises = [];
 let customFormOpen = false;
 
-async function loadCustomExercises() {
-  try {
-    const snap = await getDoc(doc(db, "users", currentUser.uid));
+function watchCustomExercises() {
+  return watch(doc(db, "users", currentUser.uid), snap => {
     // Skip anything that isn't already a clean name (e.g. written by an older version or by hand)
     customExercises = (snap.data()?.customExercises || [])
       .filter(c => typeof c?.name === "string" && c.name && cleanExerciseName(c.name) === c.name);
-  } catch (e) {
-    console.error(e);
-    customExercises = [];
-  }
-  customExercises.forEach(addToLibrary);
+    // Drop any removed on another device, then add the rest
+    Object.keys(EXERCISES).forEach(g => {
+      EXERCISES[g] = EXERCISES[g].filter(e => !e.custom || customExercises.some(c => c.name === e.name && c.muscleGroup === g));
+    });
+    customExercises.forEach(addToLibrary);
+  }).catch(() => {});                                    // the built-in exercises still work without them
 }
 
 function addToLibrary(c) {
@@ -2077,9 +2131,27 @@ function renderProgress() {
   if (points.length > 1) drawProgressChart(points, lower, unit);
 }
 
+// The chart library is only used on Progress and Weight, so it is fetched the first time one is drawn
+export const CHART_URL = "https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js";
+let chartLoading = null;
+function loadChart() {
+  return chartLoading ??= new Promise((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = CHART_URL;
+    s.onload = resolve;
+    s.onerror = () => { s.remove(); chartLoading = null; reject(new Error("The chart library didn't load")); };   // next time tries again
+    document.head.append(s);
+  });
+}
+// Runs draw once the library is here, if the page still shows the same canvas by then
+function withChart(canvas, draw) {
+  loadChart().then(() => { if (canvas.isConnected) draw(); }).catch(e => console.error(e));
+}
+
 function drawProgressChart(points, lower, unit) {
   const canvas = document.getElementById("prog-chart");
-  if (!canvas || !window.Chart) return;
+  if (!canvas) return;
+  if (!window.Chart) { withChart(canvas, () => drawProgressChart(points, lower, unit)); return; }
   if (progressChart) progressChart.destroy();
   Chart.defaults.font.family = "'IBM Plex Sans', system-ui, sans-serif";
 
@@ -2294,6 +2366,7 @@ const bwGuide = {
 function renderBWChart(sorted) {
   const ctx = document.getElementById("bw-chart");
   if (!ctx) return;
+  if (!window.Chart) { withChart(ctx, () => renderBWChart(sorted)); return; }
   if (weightChart) weightChart.destroy();
   const last = sorted.length - 1;
   weightChart = new Chart(ctx.getContext("2d"), {
@@ -2538,8 +2611,9 @@ window._nav = showView;
 
 // Per-device leftovers from the previous person on this phone
 onForget(() => {
-  [DRAFT_KEY, TIMER_KEY, BIKE_KEY, "progress_ex", "whoop_access_token", "whoop_refresh_token", "whoop_token_expires", "whoop_state", WHOOP_SYNC_KEY, WHOOP_HISTORY_KEY]
-    .forEach(k => localStorage.removeItem(k));
+  [DRAFT_KEY, TIMER_KEY, BIKE_KEY, "progress_ex", "whoop_access_token", "whoop_refresh_token", "whoop_token_expires", "whoop_state", WHOOP_SYNC_KEY, WHOOP_HISTORY_KEY,
+    FULL_KEY + "_workouts", FULL_KEY + "_bodyweight"].forEach(k => localStorage.removeItem(k));
+  stopWatching();
   logState = { date: todayStr(), exercises: {}, cardio: "", notes: "" };
   allWorkouts = []; allBodyweights = []; whoopData = null; started = false;
 });
@@ -2564,13 +2638,17 @@ async function finishWhoopSignIn() {
 export async function startFirma() {
   if (started) return;
   loadDraft();
-  try { await Promise.all([loadCustomExercises(), loadWorkouts(), loadBodyweights()]); }
+  stopWatching();
+  const mine = unwatch;                                  // replaced when someone signs out
+  try { await Promise.all([watchCustomExercises(), watchList("workouts", useWorkouts), watchList("bodyweight", useBodyweights)]); }
   catch (e) {
+    if (mine !== unwatch) return;
     console.error("Firebase load error:", e);
     loadFailed = true;
     if (active) showLoading();
     return;
   }
+  if (mine !== unwatch) return;
   started = true; loadFailed = false;
   if (active) openFirma(waitingFor);
   await finishWhoopSignIn();
@@ -2607,6 +2685,7 @@ export function closeFirma() {
 
 export function clearFirma() {
   closeFirma();
+  stopWatching();
   started = false;
   document.querySelectorAll(".view").forEach(v => { v.innerHTML = ""; });
   startBtn()?.remove();
