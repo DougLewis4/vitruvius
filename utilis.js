@@ -664,7 +664,7 @@ function taskHTML(t) {
     : t.carriedFrom ? '<span class="task-meta">' + ICON_FORWARD + 'From last week</span>' : "");
   const meta = metas ? '<span class="task-metas">' + metas + '</span>' : "";
   return '<div class="task' + (t.done ? " done" : "") + (t.carriedTo ? " carried" : "") + (t.done && t.id === state.justDone ? " just-done" : "") + '">' +
-    '<button class="task-toggle" data-act="toggle" data-id="' + id + '" aria-pressed="' + !!t.done + '" aria-label="' + (t.done ? "Mark not done: " : "Mark done: ") + esc(t.text) + '">' +
+    '<button class="task-toggle" data-act="toggle" data-id="' + id + '" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" aria-pressed="' + !!t.done + '" aria-label="' + (t.done ? "Mark not done: " : "Mark done: ") + esc(t.text) + '">' +
       '<span class="check">' + ICON_CHECK + '</span><span class="task-body"><span class="task-text">' + esc(t.text) + '</span>' + meta + '</span>' +
     '</button>' +
     '<button class="task-edit-btn" data-act="edit" data-id="' + id + '" aria-label="Edit: ' + esc(t.text) + '">' + ICON_EDIT + '</button>' +
@@ -762,6 +762,7 @@ function progressScreen(s) {
 
 function render() {
   if (!currentUser || !active) return;
+  if (held || drag) { redrawAfter = true; return; }   // don't swap the list out from under a finger
   const main = document.getElementById("utilis-main");
   // Keep the cursor in the add box if the list redraws while typing (e.g. a change from another device)
   const focusedId = document.activeElement?.id;
@@ -875,6 +876,120 @@ document.addEventListener("keydown", e => {
   if (state.editingId || state.deletingId) { state.editingId = null; state.editDraft = null; state.deletingId = null; render(); }
 });
 
+// ── Changing the order ───────────────────────────────────────
+// Hold a task until it lifts, then drag it. A quick tap still ticks it and a swipe still scrolls.
+// Only unfinished tasks move, within their own list. The new order is saved with each task, so it
+// follows you to your other devices.
+const HOLD_MS = 320;
+const listEl = document.getElementById("utilis-main");
+let held = null, drag = null, redrawAfter = false, lastDrop = 0;
+const openRows = panel => [...panel.querySelectorAll(".task:not(.done):not(.task-edit):not(.task-confirm)")];
+const rowId = row => row.querySelector(".task-toggle").dataset.id;
+
+function press(target, x, y) {
+  const row = target.closest?.(".task"), panel = row?.closest(".panel");
+  if (!row || drag || !openRows(panel).includes(row) || target.closest(".task-edit-btn, .task-del")) return;
+  release();
+  held = { x, y, timer: setTimeout(() => { held = null; lift(row, panel, y); }, HOLD_MS) };
+}
+function release() {
+  if (!held) return;
+  clearTimeout(held.timer); held = null;
+  redraw();
+}
+function redraw() { if (redrawAfter) { redrawAfter = false; render(); } }
+
+function lift(row, panel, y) {
+  const rows = openRows(panel), from = rows.indexOf(row);
+  if (from < 0) return;
+  drag = { row, panel, rows, from, to: from, y0: y, y, scroll0: scrollY,
+    tops: rows.map(r => r.getBoundingClientRect().top + scrollY), heights: rows.map(r => r.offsetHeight) };
+  drag.step = rows.length > 1 ? drag.heights[from] + (drag.tops[1] - drag.tops[0] - drag.heights[0]) : 0;
+  panel.classList.add("sorting"); row.classList.add("lifted");
+  dragTo(y);
+  drag.timer = setInterval(scrollAtEdges, 16);
+}
+function dragTo(y) {
+  const d = drag; d.y = y;
+  const by = y - d.y0 + scrollY - d.scroll0, middle = d.tops[d.from] + by + d.heights[d.from] / 2;
+  d.row.style.transform = "translateY(" + by + "px) scale(1.03)";
+  d.to = d.rows.filter((r, i) => i !== d.from && d.tops[i] + d.heights[i] / 2 < middle).length;
+  d.rows.forEach((r, i) => {
+    if (i === d.from) return;
+    const shift = i > d.from && i <= d.to ? -d.step : i < d.from && i >= d.to ? d.step : 0;
+    r.style.transform = shift ? "translateY(" + shift + "px)" : "";
+  });
+}
+// Long lists: near the top or bottom of the screen, the page scrolls along
+function scrollAtEdges() {
+  const d = drag, by = d.y < 110 && d.y < d.y0 - 20 ? -4 : d.y > innerHeight - 110 && d.y > d.y0 + 20 ? 4 : 0;
+  if (by) { window.scrollBy(0, by); dragTo(d.y); }
+}
+function drop() {
+  const d = drag;
+  if (!d || d.landing) return;
+  clearInterval(d.timer); d.landing = true; lastDrop = performance.now();
+  const top = d.to > d.from ? d.tops[d.to] + d.heights[d.to] - d.heights[d.from] : d.tops[d.to];
+  d.row.classList.add("landing"); d.row.style.transform = "translateY(" + (top - d.tops[d.from]) + "px)";
+  setTimeout(() => {
+    if (drag !== d) return;
+    endDrag();
+    if (d.to !== d.from) reorder(d.rows.map(rowId), d.from, d.to);
+    redraw();
+  }, 170);
+}
+function endDrag() {
+  if (held) { clearTimeout(held.timer); held = null; }
+  if (!drag) return;
+  clearInterval(drag.timer);
+  drag.rows.forEach(r => { r.style.transform = ""; r.classList.remove("lifted", "landing"); });
+  drag.panel.classList.remove("sorting");
+  drag = null;
+}
+// The list keeps the order numbers it already had, handed out afresh from top to bottom, so new
+// tasks (numbered by the clock) still join at the end. Only tasks whose number changed are saved.
+function reorder(ids, from, to) {
+  const tasks = ids.map(id => state.tasks.find(t => t.id === id));
+  if (tasks.includes(undefined)) return;           // one was removed on another device meanwhile
+  const numbers = tasks.map(t => t.order || 0);
+  for (let i = 1; i < numbers.length; i++) if (numbers[i] <= numbers[i - 1]) numbers[i] = numbers[i - 1] + 1;
+  tasks.splice(to, 0, tasks.splice(from, 1)[0]);
+  const batch = writeBatch(db);
+  tasks.forEach((t, i) => { if (t.order !== numbers[i]) { t.order = numbers[i]; batch.update(doc(tasksCol(), t.id), { order: numbers[i] }); } });
+  render();
+  batch.commit().catch(e => { console.error(e); toast("Couldn't save the new order"); });
+}
+
+const movedFar = (x, y) => Math.hypot(x - held.x, y - held.y) > 8;
+listEl.addEventListener("touchstart", e => { if (e.touches.length === 1) press(e.target, e.touches[0].clientX, e.touches[0].clientY); else release(); }, { passive: true });
+listEl.addEventListener("touchmove", e => {
+  const t = e.touches[0];
+  if (drag) { if (e.cancelable) e.preventDefault(); if (!drag.landing) dragTo(t.clientY); }
+  else if (held && movedFar(t.clientX, t.clientY)) release();
+}, { passive: false });
+listEl.addEventListener("touchend", () => { release(); drop(); });
+listEl.addEventListener("touchcancel", () => { release(); drop(); });
+listEl.addEventListener("pointerdown", e => { if (e.pointerType === "mouse" && e.button === 0) press(e.target, e.clientX, e.clientY); });
+window.addEventListener("pointermove", e => {
+  if (e.pointerType !== "mouse") return;
+  if (drag) { if (!drag.landing) dragTo(e.clientY); } else if (held && movedFar(e.clientX, e.clientY)) release();
+});
+window.addEventListener("pointerup", e => { if (e.pointerType === "mouse") { release(); drop(); } });
+listEl.addEventListener("contextmenu", e => { if (drag || held) e.preventDefault(); });
+// Letting go of a lifted task must not also tick it
+listEl.addEventListener("click", e => { if (performance.now() - lastDrop < 400) { e.stopPropagation(); e.preventDefault(); } }, true);
+// Keyboard: Alt + up or down on a task
+listEl.addEventListener("keydown", e => {
+  const row = e.altKey && /^Arrow(Up|Down)$/.test(e.key) && e.target.closest(".task");
+  if (!row) return;
+  const rows = openRows(row.closest(".panel")), from = rows.indexOf(row), to = from + (e.key === "ArrowUp" ? -1 : 1);
+  if (from < 0 || to < 0 || to >= rows.length) return;
+  e.preventDefault();
+  const id = rowId(row);
+  reorder(rows.map(rowId), from, to);
+  listEl.querySelector('.panel .task-toggle[data-id="' + CSS.escape(id) + '"]')?.focus();
+});
+
 // Midnight rollover: if the app stays open overnight, move "today" along with the clock
 let lastDay = ymd(new Date());
 setInterval(() => {
@@ -926,6 +1041,7 @@ export function openUtilis(screen) {
 }
 export function closeUtilis() {
   active = false;
+  endDrag();
   state.editingId = null; state.editDraft = null; state.deletingId = null;
   clearTimeout(settleTimer);
   document.body.classList.remove("clear-header");

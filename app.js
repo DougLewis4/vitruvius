@@ -2,7 +2,7 @@
 // This file is the frame around them: which section is showing, the name switcher, and start-up.
 import { shell, startAccounts } from "./core.js?v=5";
 import { startFirma, openFirma, closeFirma, clearFirma, liveWorkout, formatElapsed } from "./firma.js?v=5";
-import { startUtilis, stopUtilis, openUtilis, closeUtilis } from "./utilis.js?v=4";
+import { startUtilis, stopUtilis, openUtilis, closeUtilis } from "./utilis.js?v=5";
 import { startHome, stopHome, openHome, closeHome, getName, setName } from "./home.js?v=6";
 
 const NAMES = { home: "Vitruvius", firma: "Firma", utilis: "Utilis" };
@@ -68,6 +68,8 @@ function closeMenu() {
 }
 document.querySelectorAll(".switch").forEach(b => b.addEventListener("click", () => menu.hidden ? openMenu(b) : closeMenu()));
 veil.addEventListener("click", closeMenu);
+// The circle and square in the middle of the bottom bar (phones)
+document.querySelectorAll(".home-btn").forEach(b => b.addEventListener("click", () => go("home")));
 menu.addEventListener("click", e => { const b = e.target.closest("[data-go]"); if (b) b.dataset.go === section ? closeMenu() : go(b.dataset.go); });
 menu.addEventListener("keydown", e => {
   const items = [...menu.querySelectorAll("[data-go]")], i = items.indexOf(document.activeElement);
