@@ -212,9 +212,9 @@ async function clearFuture(routineId, keepId) {
 // and ticks the task when the target is met. Stored on the task as
 // link: { app: "firma", measure: "workouts" | "cardio", target: <number> }.
 const MEASURES = {
-  workouts: { menu: "Counts Firma workouts", unit: n => n === 1 ? "workout" : "workouts",
+  workouts: { menu: "Counts Firmus workouts", unit: n => n === 1 ? "workout" : "workouts",
               value: ws => ws.length },
-  cardio:   { menu: "Counts Firma cardio minutes", unit: () => "min cardio",
+  cardio:   { menu: "Counts Firmus cardio minutes", unit: () => "min cardio",
               value: ws => ws.reduce((sum, w) => sum + (Number(w.cardio) || 0), 0) }
 };
 function progressOf(t) {

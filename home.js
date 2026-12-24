@@ -128,7 +128,7 @@ function render() {
   const s = now();
   if (!el.firstChild) el.innerHTML =
     '<div class="vh-hello"><h1></h1><p role="status" hidden>Couldn’t load everything. Check your connection.</p></div><svg class="vh-figure" viewBox="18 184 204 202" role="img"></svg>' +
-    '<button class="vh-door firma" data-door="firma"><span class="vh-name"><i class="vh-key"></i>Firma</span><span class="vh-num"></span><span class="vh-of"></span></button>' +
+    '<button class="vh-door firma" data-door="firma"><span class="vh-name"><i class="vh-key"></i>Firmus</span><span class="vh-num"></span><span class="vh-of"></span></button>' +
     '<button class="vh-door utilis" data-door="utilis"><span class="vh-name"><i class="vh-key square"></i>Utilis</span><span class="vh-num"></span><span class="vh-of"></span></button>';
   el.querySelector("h1").innerHTML = hello();
   el.querySelector(".vh-hello p").hidden = !failed;       // only ever shown when something is wrong

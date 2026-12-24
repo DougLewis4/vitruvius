@@ -1,11 +1,11 @@
 // Vitruvius: one app, with a home page (the Figure) and a section for each part.
 // This file is the frame around them: which section is showing, the name switcher, and start-up.
 import { shell, startAccounts } from "./core.js?v=7";
-import { startFirma, openFirma, closeFirma, clearFirma, liveWorkout, formatElapsed, CHART_URL } from "./firma.js?v=8";
-import { startUtilis, stopUtilis, openUtilis, closeUtilis } from "./utilis.js?v=8";
-import { startHome, stopHome, openHome, closeHome, getName, setName } from "./home.js?v=12";
+import { startFirma, openFirma, closeFirma, clearFirma, liveWorkout, formatElapsed, CHART_URL } from "./firma.js?v=9";
+import { startUtilis, stopUtilis, openUtilis, closeUtilis } from "./utilis.js?v=9";
+import { startHome, stopHome, openHome, closeHome, getName, setName } from "./home.js?v=13";
 
-const NAMES = { home: "Vitruvius", firma: "Firma", utilis: "Utilis" };
+const NAMES = { home: "Vitruvius", firma: "Firmus", utilis: "Utilis" };
 let section = null;
 
 // ── Sections ─────────────────────────────────────────────────

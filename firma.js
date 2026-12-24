@@ -1,4 +1,4 @@
-// Firma: workouts, progress and body weight, as a section of Vitruvius.
+// Firmus (called Firma until December 2026; the code still says firma): workouts, progress and body weight, as a section of Vitruvius.
 // Brought over from the stand-alone Firma app (health-tracker/app.js, version 47).
 import { collection, getDocs, onSnapshot, setDoc, deleteDoc, query, orderBy, serverTimestamp, doc,
   writeBatch, arrayUnion, arrayRemove }
@@ -715,7 +715,7 @@ window._importWhoopHistory = async function() {
     if (m) {
       m.classList.add("err");
       m.textContent = e.message === "whoop-signed-out"
-        ? "WHOOP signed you out. Connect it again from Firma\u2019s Overview, then retry."
+        ? "WHOOP signed you out. Connect it again from Firmus\u2019s Overview, then retry."
         : "The import stopped partway. Tap Import again: it picks up safely, nothing is doubled.";
     }
   }
@@ -2625,13 +2625,13 @@ async function finishWhoopSignIn() {
   history.replaceState(null, "", location.pathname + location.hash);
   const expected = localStorage.getItem("whoop_state");
   localStorage.removeItem("whoop_state");
-  if (!code || state !== expected) { toast("WHOOP wasn't connected. Try again from Firma's Overview."); return; }
+  if (!code || state !== expected) { toast("WHOOP wasn't connected. Try again from Firmus's Overview."); return; }
   try {
     const tokens = await exchangeWhoopCode(code);
     if (!tokens?.access_token) throw new Error("no access token");
     storeWhoopTokens(tokens);
     toast("WHOOP connected!");
-  } catch (e) { console.error("WHOOP sign-in:", e); toast("WHOOP wasn't connected. Try again from Firma's Overview."); }
+  } catch (e) { console.error("WHOOP sign-in:", e); toast("WHOOP wasn't connected. Try again from Firmus's Overview."); }
 }
 
 // Loads Firma's data once per signed-in session; the section can be opened before it is ready

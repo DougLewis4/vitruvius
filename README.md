@@ -1,6 +1,6 @@
 # Vitruvius
 
-One app for workouts (**Firma**) and tasks (**Utilis**), with a home page that shows both: the Figure.
+One app for workouts (**Firmus**) and tasks (**Utilis**), with a home page that shows both: the Figure.
 The circle fills with the week's workouts, the square with today's tasks.
 
 Plain web files, no build step. Made to be served by Cloudflare at `vitruvius.douglewis.io` (see
@@ -12,7 +12,7 @@ The login and database are the same ones the old Firma and Utilis apps used.
 | `app.js` | The frame: which section is showing, the name switcher, the resume-workout bar, offline set-up |
 | `core.js` | Sign-in, database connection, short messages. Used by every section |
 | `home.js` | The Figure |
-| `firma.js`, `firma.css` | The Firma section |
+| `firma.js`, `firma.css` | The Firmus section (called Firma until December 2026; the code keeps the old name) |
 | `utilis.js`, `utilis.css` | The Utilis section. Every style starts with `#utilis`, so it can't affect the others |
 | `vitruvius.css` | The frame and the home page |
 | `sw.js` | Keeps a copy on the device so the app opens without signal |
