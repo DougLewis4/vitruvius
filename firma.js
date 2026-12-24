@@ -796,14 +796,14 @@ function isoDate(d) {
   return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
 }
 
-// Sunday–Saturday of the current week, with minutes trained each day
+// Monday–Sunday of the current week (as on the home page and in Utilis), with minutes trained each day
 function durationWeek() {
   const today = dateFromStr(todayStr());
-  const sunday = new Date(today);
-  sunday.setDate(today.getDate() - today.getDay());
-  return ["S", "M", "T", "W", "T", "F", "S"].map((label, i) => {
-    const d = new Date(sunday);
-    d.setDate(sunday.getDate() + i);
+  const monday = new Date(today);
+  monday.setDate(today.getDate() - (today.getDay() + 6) % 7);
+  return ["M", "T", "W", "T", "F", "S", "S"].map((label, i) => {
+    const d = new Date(monday);
+    d.setDate(monday.getDate() + i);
     const ds = isoDate(d);
     const min = allWorkouts.filter(w => w.date === ds).reduce((t, w) => t + (parseInt(w.durationMin) || 0), 0);
     return { label, min, isToday: ds === todayStr(), isFuture: ds > todayStr() };
