@@ -5,6 +5,7 @@ import { query, where, onSnapshot, getDoc, doc }
   from "https://www.gstatic.com/firebasejs/12.12.1/firebase-firestore.js";
 import { db, userCol, currentUser, esc, shell, onForget, saveName, askName } from "./core.js?v=5";
 import { liveWorkout, formatElapsed } from "./firma.js?v=5";
+import { startMesh, stopMesh } from "./mesh.js?v=1";
 
 const el = document.getElementById("home");
 const NAME_KEY = "vitruvius_name";
@@ -32,7 +33,7 @@ export function startHome() {
 export function stopHome() {
   unsubs.forEach(u => u()); unsubs = [];
   Object.assign(data, { tasks: null, workouts: null });
-  seen = { c: 0, t: 0 }; shapes = ""; failed = false; el.innerHTML = "";
+  seen = { c: 0, t: 0 }; shapes = ""; failed = false; stopMesh(); el.innerHTML = "";
 }
 // The app can stay open overnight: start again on the new day's tasks
 function checkDay() { if (unsubs.length && day !== ymd(new Date())) startHome(); }
@@ -135,6 +136,7 @@ function render() {
     el.querySelector(".vh-door." + k + " .vh-num").innerHTML = a;
     el.querySelector(".vh-door." + k + " .vh-of").textContent = b;
   });
+  startMesh(el);                                          // the moving points; also re-measures around the words
   // Redraw the figure only when its lines change, so other updates don't interrupt it
   const key = [s.w, s.g, s.d, s.n, !!s.live].join();
   if (key === shapes) return;
@@ -153,10 +155,12 @@ setInterval(() => {
 
 // ── Showing it, and stepping through a door ──────────────────
 export function openHome() { visible = true; leaving = false; el.classList.remove("leave"); render(); }
-export function closeHome() { visible = false; }
+export function closeHome() { visible = false; stopMesh(); }
 // Coming back with the Back button can show the page exactly as it was left: mid-way through a door
 window.addEventListener("pageshow", e => { if (e.persisted && visible) openHome(); });
 
+// iPhones only show a button's pressed look when something is listening for touches
+el.addEventListener("touchstart", () => {}, { passive: true });
 el.addEventListener("click", e => {
   const door = e.target.closest("[data-door]")?.dataset.door;
   if (!door || leaving) return;
