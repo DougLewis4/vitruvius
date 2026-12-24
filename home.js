@@ -3,8 +3,8 @@
 // The square is Utilis: today's tasks. Both lines start at the feet and fill in as things get done.
 import { query, where, onSnapshot, getDoc, doc }
   from "https://www.gstatic.com/firebasejs/12.12.1/firebase-firestore.js";
-import { db, userCol, currentUser, esc, shell, onForget } from "./core.js?v=4";
-import { liveWorkout, formatElapsed } from "./firma.js?v=4";
+import { db, userCol, currentUser, esc, shell, onForget, saveName, askName } from "./core.js?v=5";
+import { liveWorkout, formatElapsed } from "./firma.js?v=5";
 
 const el = document.getElementById("home");
 const NAME_KEY = "vitruvius_name";
@@ -27,7 +27,7 @@ export function startHome() {
     e => { console.error(e); failed = true; render(); }));
   watch(query(userCol("tasks"), where("week", "==", week.from)), rows => { data.tasks = rows.filter(t => !t.deleted); });
   watch(query(userCol("workouts"), where("date", ">=", week.from), where("date", "<=", week.to)), rows => { data.workouts = rows; });
-  getDoc(doc(db, "users", currentUser.uid)).then(s => { if (s.exists() && s.data().name !== undefined) setName(s.data().name); }).catch(e => console.error(e));
+  loadName().catch(e => console.error(e));
 }
 export function stopHome() {
   unsubs.forEach(u => u()); unsubs = [];
@@ -37,6 +37,17 @@ export function stopHome() {
 // The app can stay open overnight: start again on the new day's tasks
 function checkDay() { if (unsubs.length && day !== ymd(new Date())) startHome(); }
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { checkDay(); render(); } });
+
+// The greeting's name: saved in the profile, or given at sign-up, or asked for once
+async function loadName() {
+  const user = currentUser, s = await getDoc(doc(db, "users", user.uid));
+  if (currentUser !== user) return;
+  const saved = s.exists() ? s.data().name : undefined;
+  if (saved !== undefined) setName(saved);
+  else if (s.metadata?.fromCache) return;          // offline: the server may know it, so don't ask
+  else if (user.displayName) saveName(user.displayName);
+  else askName();
+}
 
 export const getName = () => localStorage.getItem(NAME_KEY) || "";
 export function setName(name) { localStorage.setItem(NAME_KEY, name || ""); render(); }

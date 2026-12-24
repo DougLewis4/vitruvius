@@ -5,7 +5,7 @@ import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager
   terminate, clearIndexedDbPersistence, waitForPendingWrites }
   from "https://www.gstatic.com/firebasejs/12.12.1/firebase-firestore.js";
 import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword,
-  sendEmailVerification, sendPasswordResetEmail, signOut }
+  sendEmailVerification, sendPasswordResetEmail, signOut, updateProfile }
   from "https://www.gstatic.com/firebasejs/12.12.1/firebase-auth.js";
 
 // How sections talk to the app around them (filled in by app.js): go, viewChanged, signedIn, signedOut…
@@ -106,6 +106,8 @@ function showAuth(mode, message) {
         '<button role="tab" aria-selected="' + signup + '" class="' + (signup ? "on" : "") + '" onclick="window._authMode(\'signup\')">Create account</button>' +
       '</div>' +
       '<form class="auth-form" onsubmit="event.preventDefault();window._authSubmit()">' +
+        (signup ? '<label class="auth-label" for="auth-name">First name</label>' +
+          '<input class="input-field" id="auth-name" type="text" autocomplete="given-name" maxlength="40" required>' : '') +
         '<label class="auth-label" for="auth-email">Email</label>' +
         '<input class="input-field" id="auth-email" type="email" autocomplete="email" required>' +
         '<label class="auth-label" for="auth-password">Password</label>' +
@@ -134,6 +136,16 @@ function showAuth(mode, message) {
       '<button class="btn-primary auth-submit" id="auth-submit" onclick="window._authVerified()">Continue</button>' +
       '<button class="link-btn auth-forgot" onclick="window._authResendVerify()">Resend email</button>' +
       '<button class="link-btn muted auth-forgot" onclick="window._signOut()">Use a different email</button>';
+  } else if (mode === "name") {
+    body =
+      '<div class="auth-title">What\'s your first name?</div>' +
+      '<div class="auth-text">Vitruvius uses it to greet you.</div>' +
+      '<form class="auth-form" onsubmit="event.preventDefault();window._nameDone(document.getElementById(\'auth-name\').value)">' +
+        '<label class="auth-label" for="auth-name">First name</label>' +
+        '<input class="input-field" id="auth-name" type="text" autocomplete="given-name" maxlength="40" required>' +
+        '<button class="btn-primary auth-submit" id="auth-submit" type="submit">Continue</button>' +
+      '</form>' +
+      '<button class="link-btn muted auth-forgot" onclick="window._nameDone(\'\')">Skip</button>';
   } else if (mode === "notinvited") {
     body =
       '<div class="auth-title">Not invited yet</div>' +
@@ -155,6 +167,16 @@ function showAuth(mode, message) {
   const first = el.querySelector("input");
   if (first && !("ontouchstart" in window)) first.focus();
 }
+
+// The first name, for the greeting. An empty one means "skipped", so it isn't asked again.
+export function saveName(name) {
+  name = name.trim();
+  setDoc(doc(db, "users", currentUser.uid), { name }, { merge: true })
+    .catch(e => { console.error(e); toast("Couldn't save your name to the server"); });
+  shell.setName?.(name);
+}
+export function askName() { showAuth("name"); }
+window._nameDone = name => { saveName(name); hideAuth(); };
 
 function hideAuth() {
   const el = document.getElementById("auth-screen");
@@ -181,10 +203,13 @@ window._authMode = function(mode) { showAuth(mode); };
 window._authSubmit = async function() {
   const email = document.getElementById("auth-email").value.trim();
   const password = document.getElementById("auth-password").value;
+  const name = document.getElementById("auth-name")?.value.trim();   // only on Create account
   setAuthBusy(true);
   try {
     if (authMode === "signup") {
       const cred = await createUserWithEmailAndPassword(auth, email, password);
+      // Kept with the login until their email is confirmed and their profile can be written (home.js)
+      if (name) await updateProfile(cred.user, { displayName: name }).catch(e => console.error(e));
       await sendEmailVerification(cred.user, { url: location.origin + location.pathname });
     } else {
       await signInWithEmailAndPassword(auth, email, password);
@@ -287,21 +312,28 @@ async function checkAccess(user) {
 }
 
 async function afterSignIn(user) {
-  // Someone else used this device last, and their session ended without signing out here:
-  // clear what they left, then start again
-  const last = localStorage.getItem(LAST_USER_KEY);
-  if (last && last !== user.uid) { forgetDevice(); location.reload(); return; }
-  localStorage.setItem(LAST_USER_KEY, user.uid);
+  // A different person signed in from another tab: this one still holds the first person's data
+  if (currentUser && currentUser.uid !== user.uid) { location.reload(); return; }
   currentUser = user;
   if (!user.emailVerified) { showAuth("verify"); return; }
+  // Someone else used this device last, and their session ended without signing out here:
+  // clear what they left, then start again
+  // (the separate Firma app notes its user in ACCESS_KEY, and shares this browser's storage)
+  const last = localStorage.getItem(LAST_USER_KEY) || (localStorage.getItem(ACCESS_KEY) || "").split("|")[0];
+  if (last && last !== user.uid) { forgetDevice(); location.reload(); return; }
+  localStorage.setItem(LAST_USER_KEY, user.uid);
   const access = await checkAccess(user);
   isAdmin = access.admin;
   if (!access.ok) { showAuth("notinvited"); return; }
   setDoc(doc(db, "users", user.uid), { email: user.email.toLowerCase(), lastSeen: serverTimestamp() }, { merge: true })
     .catch(e => console.error(e));
   hideAuth();
+  if (isInvite()) history.replaceState(null, "", location.pathname + location.hash);
   shell.signedIn(user);
 }
+
+// The link copied from Invite people ends in ?join, which opens on Create account
+const isInvite = () => new URLSearchParams(location.search).has("join");
 
 // ── Start listening for sign-ins ─────────────────────────────
 export function startAccounts() {
@@ -311,7 +343,7 @@ export function startAccounts() {
       if (currentUser && !forgetting) { location.reload(); return; }
       currentUser = null;
       shell.signedOut();
-      showAuth("signin");
+      showAuth(isInvite() ? "signup" : "signin");
       return;
     }
     try {

@@ -6,7 +6,7 @@ import { collection, getDocs, getDoc, setDoc, deleteDoc, query, orderBy, serverT
 import { reauthenticateWithCredential, EmailAuthProvider, deleteUser }
   from "https://www.gstatic.com/firebasejs/12.12.1/firebase-auth.js";
 import { db, currentUser, isAdmin, userCol, esc, toast, shell, authErrorText, onForget,
-  forgetDevice, wipeOfflineDataAndReload } from "./core.js?v=4";
+  forgetDevice, wipeOfflineDataAndReload, saveName } from "./core.js?v=5";
 // The quote of the day is shared by every section (edit the list in shared/quotes.js)
 import { morningQuote, closingQuote, statueNumber } from "../shared/quotes.js?v=2";
 
@@ -2444,16 +2444,14 @@ function renderAccountSheet() {
 
 window._saveName = async function() {
   const name = document.getElementById("acct-name").value.trim();
-  setDoc(doc(db, "users", currentUser.uid), { name }, { merge: true })
-    .catch(e => { console.error(e); toast("Couldn't save your name to the server"); });
-  shell.setName?.(name);
+  saveName(name);
   window._closeSheet();
   toast("Name saved");
 };
 
 window._addInvite = async function() {
   const input = document.getElementById("invite-email");
-  const btn = document.querySelector(".acct-invite .btn-primary");
+  const btn = input.closest("form").querySelector(".btn-primary");
   const email = input.value.trim().toLowerCase();
   if (!email) return;
   if (invitesCache.includes(email)) {
@@ -2475,7 +2473,7 @@ window._addInvite = async function() {
 };
 
 window._copyAppLink = async function(btn) {
-  const link = location.origin + location.pathname;
+  const link = location.origin + location.pathname + "?join";   // opens on Create account
   try {
     await navigator.clipboard.writeText(link);
     btn.textContent = "Copied ✓";
