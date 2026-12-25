@@ -9,6 +9,7 @@ import { startMesh, stopMesh } from "./mesh.js?v=1";
 
 const el = document.getElementById("home");
 const NAME_KEY = "vitruvius_name";
+const SQUARE_KEY = "vitruvius_square";     // the day the finished square was last drawn, and how full the circle was then
 const data = { tasks: null, workouts: null };
 let day = "", unsubs = [], visible = false, seen = { c: 0, t: 0 }, shapes = "", leaving = false, failed = false;
 
@@ -26,7 +27,7 @@ export function startHome() {
   day = ymd(now);
   const watch = (q, use) => unsubs.push(onSnapshot(q, snap => { use(snap.docs.map(d => ({ id: d.id, ...d.data() }))); failed = false; render(); },
     e => { console.error(e); failed = true; render(); }));
-  watch(query(userCol("tasks"), where("week", "==", week.from)), rows => { data.tasks = rows.filter(t => !t.deleted); });
+  watch(query(userCol("tasks"), where("week", "==", week.from)), rows => { data.tasks = rows.filter(t => !t.deleted); reopenSquare(); });
   watch(query(userCol("workouts"), where("date", ">=", week.from), where("date", "<=", week.to)), rows => { data.workouts = rows; });
   loadName().catch(e => console.error(e));
 }
@@ -52,7 +53,15 @@ async function loadName() {
 
 export const getName = () => localStorage.getItem(NAME_KEY) || "";
 export function setName(name) { localStorage.setItem(NAME_KEY, name || ""); render(); }
-onForget(() => { localStorage.removeItem(NAME_KEY); stopHome(); });
+onForget(() => { localStorage.removeItem(NAME_KEY); localStorage.removeItem(SQUARE_KEY); stopHome(); });
+
+// A task added or unticked after the square was finished: finishing again draws it again
+function reopenSquare() {
+  const s = now();
+  if (!s.n || s.d === s.n || !localStorage.getItem(SQUARE_KEY)) return;
+  localStorage.removeItem(SQUARE_KEY);
+  seen.t = Math.min(seen.t, s.d / s.n * 100); shapes = "";
+}
 
 function now() {
   const tasks = (data.tasks || []).filter(t => t.kind === "day" && t.date === day);
@@ -109,6 +118,8 @@ const line = (cls, d, p, q) => p ? '<path class="vh-line ' + cls + '" pathLength
 
 function figure(s, c, t) {
   const was = seen; seen = { c, t };
+  // The pulse waits for the lines to finish drawing, or comes straight away when they already have
+  const pulse = 'class="vh-whole' + (c > was.c || t > was.t ? "" : " soon");
   return '<defs><linearGradient id="vh-ex"><stop offset="0"/><stop offset=".08" stop-color="#fff"/><stop offset=".92" stop-color="#fff"/><stop offset="1"/></linearGradient>' +
     // Fades the top edge, and the plinth just below the feet, so the square's base line is the ground
     '<linearGradient id="vh-ey" gradientUnits="userSpaceOnUse" x1="0" y1="200" x2="0" y2="392"><stop offset="0"/><stop offset=".09" stop-opacity="0"/><stop offset=".934" stop-opacity="0"/><stop offset=".94"/></linearGradient>' +
@@ -118,7 +129,8 @@ function figure(s, c, t) {
     '<path class="vh-track" d="' + CIRCLE + '"/><path class="vh-track" d="' + SQUARE + '"/>' + notches(CIRCLE, s.g) + notches(SQUARE, s.n) +
     line("square", SQUARE, t, was.t) + line("circle", CIRCLE, c, was.c) +
     (s.live && s.g && c < 100 ? '<path class="vh-next" d="' + arc(c, Math.min(100, c + 100 / s.g)) + '"/>' : "") +
-    (complete(s) && (was.c < 100 || was.t < 100) ? '<circle class="vh-whole" cx="120" cy="285" r="95"/>' : "") +
+    (t === 100 ? '<path ' + pulse + ' square" d="' + SQUARE + '"/>' : "") +
+    (complete(s) ? '<circle ' + pulse + '" cx="120" cy="285" r="95"/>' : "") +
     '<path class="vh-hit" data-door="utilis" d="' + SQUARE + '"/><path class="vh-hit" data-door="firma" d="' + CIRCLE + '"/>';
 }
 
@@ -137,11 +149,17 @@ function render() {
     el.querySelector(".vh-door." + k + " .vh-of").textContent = b;
   });
   startMesh(el);                                          // the moving points; also re-measures around the words
+  const c = s.g ? Math.min(100, s.w / s.g * 100) : 0, t = s.n ? s.d / s.n * 100 : 0, svg = el.querySelector(".vh-figure");
   // Redraw the figure only when its lines change, so other updates don't interrupt it
   const key = [s.w, s.g, s.d, s.n, !!s.live].join();
   if (key === shapes) return;
   shapes = key;
-  const c = s.g ? Math.min(100, s.w / s.g * 100) : 0, t = s.n ? s.d / s.n * 100 : 0, svg = el.querySelector(".vh-figure");
+  // The finished square is drawn once a day, even if the app is closed and reopened: after that it only pulses
+  if (t === 100) {
+    const [on, was] = (localStorage.getItem(SQUARE_KEY) || "").split(" ");
+    if (on === day) seen = { c: Math.max(seen.c, Number(was) || 0), t };
+    localStorage.setItem(SQUARE_KEY, day + " " + c);
+  }
   svg.setAttribute("aria-label", "Circle: " + s.w + (s.g ? " of " + s.g : "") + " workouts this week. Square: " + s.d + " of " + s.n + " tasks today.");
   svg.innerHTML = figure(s, c, t);
 }
@@ -154,7 +172,11 @@ setInterval(() => {
 }, 1000);
 
 // ── Showing it, and stepping through a door ──────────────────
-export function openHome() { visible = true; leaving = false; el.classList.remove("leave"); render(); }
+export function openHome() {
+  visible = true; leaving = false; el.classList.remove("leave");
+  if (seen.t === 100) shapes = "";       // the browser replays the last drawing when the page reappears: swap in the pulse
+  render();
+}
 export function closeHome() { visible = false; stopMesh(); }
 // Coming back with the Back button can show the page exactly as it was left: mid-way through a door
 window.addEventListener("pageshow", e => { if (e.persisted && visible) openHome(); });

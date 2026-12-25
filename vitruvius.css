@@ -93,6 +93,8 @@ body[data-section="utilis"].clear-header .app-header { background: transparent; 
 .vh-next { stroke: var(--accent); stroke-dasharray: 4 5; animation: vh-breathe 2.4s ease-in-out infinite; }
 @keyframes vh-breathe { 50% { opacity: .25; } }
 .vh-whole { transform-origin: 120px 285px; stroke: var(--accent); stroke-width: .6; opacity: 0; animation: vh-whole 1.1s 1.55s ease-out; }
+.vh-whole.square { transform-origin: 120px 301px; stroke: var(--text-primary); }
+.vh-whole.soon { animation-delay: .45s; }
 @keyframes vh-whole { from { opacity: .8; } to { opacity: 0; transform: scale(1.45); } }
 .vh-hit { stroke: transparent; stroke-width: 14; pointer-events: stroke; cursor: pointer; }
 

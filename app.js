@@ -3,7 +3,7 @@
 import { shell, startAccounts } from "./core.js?v=7";
 import { startFirma, openFirma, closeFirma, clearFirma, liveWorkout, formatElapsed, CHART_URL } from "./firma.js?v=9";
 import { startUtilis, stopUtilis, openUtilis, closeUtilis } from "./utilis.js?v=9";
-import { startHome, stopHome, openHome, closeHome, getName, setName } from "./home.js?v=14";
+import { startHome, stopHome, openHome, closeHome, getName, setName } from "./home.js?v=15";
 
 const NAMES = { home: "Vitruvius", firma: "Firmus", utilis: "Utilis" };
 let section = null;
